@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Uber Case Study Dashboard</title>
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <style>
+      :root, [data-theme="light"] {
+        --bg: #eef2f8;
+        --surface: #ffffff;
+        --surface-2: #f8fafc;
+        --text: #0f172a;
+        --muted: #64748b;
+        --line: #d8e0ec;
+        --accent: #2563eb;
+        --accent-2: #1d4ed8;
+        --hero: linear-gradient(120deg, #0f172a, #1e3a8a);
+        --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+        --plot-paper: #ffffff;
+        --plot-bg: #f8fafc;
+        --plot-text: #0f172a;
+      }
+      [data-theme="dark"] {
+        --bg: #0b1220;
+        --surface: #111827;
+        --surface-2: #1f2937;
+        --text: #e5e7eb;
+        --muted: #9ca3af;
+        --line: #374151;
+        --accent: #60a5fa;
+        --accent-2: #3b82f6;
+        --hero: linear-gradient(120deg, #111827, #1e3a8a);
+        --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        --plot-paper: #111827;
+        --plot-bg: #1f2937;
+        --plot-text: #e5e7eb;
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; overflow: hidden; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, Segoe UI, Arial, sans-serif;
+      }
+      .app {
+        height: 100vh;
+        display: grid;
+        grid-template-rows: auto 1fr;
+        gap: 10px;
+        padding: 10px;
+      }
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        background: var(--hero);
+        color: #fff;
+        border-radius: 12px;
+        padding: 10px 14px;
+        box-shadow: var(--shadow);
+      }
+      .topbar h1 { margin: 0; font-size: 18px; font-weight: 700; }
+      .topbar p { margin: 2px 0 0; font-size: 12px; color: #dbeafe; }
+      .topbar-actions { display: flex; gap: 8px; align-items: center; }
+      .btn {
+        border: 1px solid rgba(255,255,255,0.25);
+        background: rgba(255,255,255,0.12);
+        color: #fff;
+        border-radius: 8px;
+        padding: 7px 12px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn:hover { background: rgba(255,255,255,0.2); }
+      .main {
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 280px 1fr;
+        gap: 10px;
+      }
+      .sidebar, .content { min-height: 0; }
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        overflow: hidden;
+      }
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+        padding: 10px;
+      }
+      .panel h3 {
+        margin: 0 0 8px;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--muted);
+      }
+      .filters { display: grid; gap: 7px; }
+      label { font-size: 11px; color: var(--muted); font-weight: 600; margin-bottom: 3px; display: block; }
+      select {
+        width: 100%;
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--surface-2);
+        color: var(--text);
+        font-size: 12px;
+      }
+      .filter-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+      .filter-actions .btn {
+        border-color: var(--line);
+        background: var(--surface-2);
+        color: var(--text);
+        padding: 6px 8px;
+      }
+      .filter-actions .btn.primary {
+        background: linear-gradient(90deg, var(--accent-2), var(--accent));
+        color: #fff;
+        border: none;
+      }
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        overflow-y: auto;
+        max-height: 100%;
+      }
+      .kpi {
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 7px;
+      }
+      .kpi .label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+      .kpi .value { font-size: 15px; font-weight: 700; margin-top: 2px; line-height: 1.2; }
+      .content {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-height: 0;
+      }
+      .tabs, .chart-tabs {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .tab, .chart-tab {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .tab.active, .chart-tab.active {
+        background: linear-gradient(90deg, var(--accent-2), var(--accent));
+        color: #fff;
+        border-color: transparent;
+      }
+      .section { display: none; min-height: 0; overflow: hidden; }
+      .section.active { display: flex; flex-direction: column; flex: 1; gap: 8px; }
+      #charts.section.active { min-height: 0; }
+      .chart-wrap {
+        flex: 1;
+        min-height: 0;
+        background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+        padding: 8px;
+      }
+      .chart-pane { display: none; height: 100%; }
+      .chart-pane.active { display: block; }
+      .chart-pane > div { height: 100% !important; width: 100% !important; }
+      .info-list {
+        margin: 0;
+        padding-left: 16px;
+        font-size: 12px;
+        line-height: 1.45;
+        overflow-y: auto;
+        max-height: calc(100vh - 220px);
+      }
+      .info-list li { margin-bottom: 6px; }
+      @media (max-width: 1100px) {
+        body { overflow: auto; }
+        html, body { height: auto; overflow: auto; }
+        .app { height: auto; min-height: 100vh; }
+        .main { grid-template-columns: 1fr; }
+        .chart-wrap { min-height: 380px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div>
+          <h1>Uber Case Study Dashboard</h1>
+          <p>Cancellations, no-car availability, and demand-supply gap analysis</p>
+        </div>
+        <div class="topbar-actions">
+          <button id="themeToggle" class="btn" type="button">Dark Mode</button>
+        </div>
+      </header>
+
+      <div class="main">
+        <aside class="sidebar">
+          <div class="panel">
+            <h3>Filters</h3>
+            <div class="filters">
+              <div>
+                <label for="pickupFilter">Pickup</label>
+                <select id="pickupFilter">
+                  <option value="All">All</option>
+                  {% for val in unique_pickups %}<option value="{{ val }}">{{ val }}</option>{% endfor %}
+                </select>
+              </div>
+              <div>
+                <label for="statusFilter">Status</label>
+                <select id="statusFilter">
+                  <option value="All">All</option>
+                  {% for val in unique_status %}<option value="{{ val }}">{{ val }}</option>{% endfor %}
+                </select>
+              </div>
+              <div>
+                <label for="slotFilter">Time Slot</label>
+                <select id="slotFilter">
+                  <option value="All">All</option>
+                  {% for val in unique_slots %}<option value="{{ val }}">{{ val }}</option>{% endfor %}
+                </select>
+              </div>
+              <div>
+                <label for="weekdayFilter">Weekday</label>
+                <select id="weekdayFilter">
+                  <option value="All">All</option>
+                  {% for val in unique_weekdays %}<option value="{{ val }}">{{ val }}</option>{% endfor %}
+                </select>
+              </div>
+              <div>
+                <label for="hourMin">Hour From</label>
+                <select id="hourMin">
+                  <option value="0">0</option>
+                  {% for h in range(1, 24) %}<option value="{{ h }}">{{ h }}</option>{% endfor %}
+                </select>
+              </div>
+              <div>
+                <label for="hourMax">Hour To</label>
+                <select id="hourMax">
+                  {% for h in range(0, 23) %}<option value="{{ h }}">{{ h }}</option>{% endfor %}
+                  <option value="23" selected>23</option>
+                </select>
+              </div>
+            </div>
+            <div class="filter-actions">
+              <button id="resetBtn" class="btn" type="button">Reset</button>
+              <button id="refreshBtn" class="btn primary" type="button">Apply</button>
+            </div>
+          </div>
+
+          <div class="panel" style="flex:1; min-height:0; overflow:hidden;">
+            <h3>Live KPIs</h3>
+            <div class="kpi-grid">
+              <div class="kpi"><div class="label">Filtered</div><div class="value" id="f_total">0</div></div>
+              <div class="kpi"><div class="label">Completed</div><div class="value" id="f_completed">0</div></div>
+              <div class="kpi"><div class="label">Gap</div><div class="value" id="f_gap">0</div></div>
+              <div class="kpi"><div class="label">Worst Slot</div><div class="value" id="f_worst_slot">-</div></div>
+              <div class="kpi"><div class="label">Worst Route</div><div class="value" id="f_worst_route">-</div></div>
+              <div class="kpi"><div class="label">Total Requests</div><div class="value">{{ insights.total_requests }}</div></div>
+              <div class="kpi"><div class="label">Cancelled</div><div class="value">{{ insights.cancelled_requests }}</div></div>
+              <div class="kpi"><div class="label">No Cars</div><div class="value">{{ insights.no_cars_requests }}</div></div>
+            </div>
+          </div>
+        </aside>
+
+        <section class="content">
+          <div class="tabs">
+            <button class="tab active" data-section="charts" type="button">Charts</button>
+            <button class="tab" data-section="quality" type="button">Data Quality</button>
+            <button class="tab" data-section="insights" type="button">Insights</button>
+            <button class="tab" data-section="actions" type="button">Actions</button>
+          </div>
+
+          <div id="charts" class="section active">
+            <div class="chart-tabs">
+              <button class="chart-tab active" data-chart="hourStatusChart" type="button">Hour x Status</button>
+              <button class="chart-tab" data-chart="timeSlotGapChart" type="button">Gap by Slot</button>
+              <button class="chart-tab" data-chart="routeDonutChart" type="button">Route Mix</button>
+              <button class="chart-tab" data-chart="demandSupplyLineChart" type="button">Demand vs Supply</button>
+              <button class="chart-tab" data-chart="heatmapChart" type="button">Heatmap</button>
+              <button class="chart-tab" data-chart="statusTreemapChart" type="button">Treemap</button>
+            </div>
+            <div class="chart-wrap">
+              <div class="chart-pane active" data-chart="hourStatusChart"><div id="hourStatusChart"></div></div>
+              <div class="chart-pane" data-chart="timeSlotGapChart"><div id="timeSlotGapChart"></div></div>
+              <div class="chart-pane" data-chart="routeDonutChart"><div id="routeDonutChart"></div></div>
+              <div class="chart-pane" data-chart="demandSupplyLineChart"><div id="demandSupplyLineChart"></div></div>
+              <div class="chart-pane" data-chart="heatmapChart"><div id="heatmapChart"></div></div>
+              <div class="chart-pane" data-chart="statusTreemapChart"><div id="statusTreemapChart"></div></div>
+            </div>
+          </div>
+
+          <div id="quality" class="section panel">
+            <h3>Data Quality Checks</h3>
+            <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
+              <div class="kpi"><div class="label">Rows Before</div><div class="value">{{ quality.rows_before_cleaning }}</div></div>
+              <div class="kpi"><div class="label">Rows After</div><div class="value">{{ quality.rows_after_cleaning }}</div></div>
+              <div class="kpi"><div class="label">Missing Request TS</div><div class="value">{{ quality.missing_request_ts }}</div></div>
+              <div class="kpi"><div class="label">Missing Drop TS</div><div class="value">{{ quality.missing_drop_ts }}</div></div>
+              <div class="kpi"><div class="label">Missing Driver ID</div><div class="value">{{ quality.missing_driver_id }}</div></div>
+            </div>
+          </div>
+
+          <div id="insights" class="section panel">
+            <h3>Key Insights</h3>
+            <ul class="info-list">
+              <li>Total demand-supply gap: <strong>{{ insights.total_gap }}</strong> requests.</li>
+              <li>Worst time slot: <strong>{{ insights.worst_slot }}</strong> (gap {{ insights.worst_slot_gap }}).</li>
+              <li>Worst route type: <strong>{{ insights.worst_route }}</strong> (gap {{ insights.worst_route_gap }}).</li>
+              <li>Completed trips: <strong>{{ insights.completed_requests }}</strong> out of <strong>{{ insights.total_requests }}</strong>.</li>
+              <li>Driver cancellations: <strong>{{ insights.cancelled_requests }}</strong>.</li>
+              <li>No cars available: <strong>{{ insights.no_cars_requests }}</strong>.</li>
+            </ul>
+          </div>
+
+          <div id="actions" class="section panel">
+            <h3>Recommendations</h3>
+            <ul class="info-list">
+              {% for item in recommendations %}<li>{{ item }}</li>{% endfor %}
+            </ul>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <script>
+      const allRows = {{ records | tojson }};
+      const slotsOrder = ["Dawn", "Early Morning", "Noon", "Late Evening", "Night", "Unknown"];
+      const routeOrder = ["City to Airport", "Airport to City"];
+      const ANIM_MS = 900;
+      const plotCfg = { responsive: true, displayModeBar: false, plotGlPixelRatio: 2 };
+      const COLORS = {
+        completed: "#10b981",
+        cancelled: "#f59e0b",
+        noCars: "#ef4444",
+        demand: "#3b82f6",
+        supply: "#06b6d4",
+        routeCity: "#8b5cf6",
+        routeAirport: "#ec4899",
+        gapSlots: ["#fca5a5", "#fb7185", "#f97316", "#ef4444", "#dc2626", "#9f1239"]
+      };
+      let currentRows = [];
+      let activeChartId = "hourStatusChart";
+
+      const filters = {
+        pickup: document.getElementById("pickupFilter"),
+        status: document.getElementById("statusFilter"),
+        slot: document.getElementById("slotFilter"),
+        weekday: document.getElementById("weekdayFilter"),
+        hourMin: document.getElementById("hourMin"),
+        hourMax: document.getElementById("hourMax"),
+        reset: document.getElementById("resetBtn"),
+        refresh: document.getElementById("refreshBtn")
+      };
+
+      function getTheme() {
+        return document.documentElement.getAttribute("data-theme") || "light";
+      }
+
+      function isDark() {
+        return getTheme() === "dark";
+      }
+
+      function statusColor(status) {
+        if (status === "Trip Completed") return COLORS.completed;
+        if (status === "Cancelled") return COLORS.cancelled;
+        if (status === "No Cars Available") return COLORS.noCars;
+        return isDark() ? "#94a3b8" : "#64748b";
+      }
+
+      function axisStyle() {
+        const dark = isDark();
+        return {
+          gridcolor: dark ? "rgba(148,163,184,0.14)" : "rgba(100,116,139,0.16)",
+          zerolinecolor: dark ? "rgba(148,163,184,0.22)" : "rgba(100,116,139,0.28)",
+          linecolor: dark ? "#475569" : "#cbd5e1",
+          tickfont: { color: dark ? "#cbd5e1" : "#475569", size: 11 },
+          titlefont: { color: dark ? "#e2e8f0" : "#334155", size: 12 }
+        };
+      }
+
+      function heatmapScale() {
+        const dark = isDark();
+        return dark
+          ? [[0, "#0f172a"], [0.2, "#7f1d1d"], [0.45, "#dc2626"], [0.7, "#fb7185"], [1, "#fecdd3"]]
+          : [[0, "#f8fafc"], [0.2, "#fee2e2"], [0.45, "#fca5a5"], [0.7, "#ef4444"], [1, "#991b1b"]];
+      }
+
+      function plotLayout(title, extra = {}) {
+        const dark = isDark();
+        const axis = axisStyle();
+        return {
+          title: {
+            text: title,
+            font: { color: dark ? "#f1f5f9" : "#0f172a", size: 15, family: "Inter, Segoe UI, Arial, sans-serif" },
+            x: 0.02,
+            xanchor: "left"
+          },
+          paper_bgcolor: "rgba(0,0,0,0)",
+          plot_bgcolor: dark ? "rgba(15,23,42,0.35)" : "rgba(248,250,252,0.75)",
+          font: { color: dark ? "#e2e8f0" : "#0f172a", size: 12, family: "Inter, Segoe UI, Arial, sans-serif" },
+          margin: { t: 48, l: 52, r: 24, b: 44 },
+          legend: {
+            orientation: "h",
+            y: 1.14,
+            x: 0,
+            bgcolor: "rgba(0,0,0,0)",
+            font: { size: 11 }
+          },
+          hoverlabel: {
+            bgcolor: dark ? "#1e293b" : "#ffffff",
+            bordercolor: dark ? "#475569" : "#cbd5e1",
+            font: { color: dark ? "#f8fafc" : "#0f172a", size: 12, family: "Inter, Segoe UI, Arial, sans-serif" }
+          },
+          xaxis: { ...axis, showgrid: true, zeroline: false },
+          yaxis: { ...axis, showgrid: true, zeroline: false },
+          uirevision: "uber-dashboard",
+          transition: { duration: ANIM_MS, easing: "cubic-in-out" },
+          ...extra
+        };
+      }
+
+      function hasChartData(id) {
+        const el = document.getElementById(id);
+        return !!(el && Array.isArray(el.data) && el.data.length);
+      }
+
+      function layoutNoTransition(layout) {
+        return { ...layout, transition: { duration: 0, easing: "linear" } };
+      }
+
+      function zeroTraces(traces) {
+        return traces.map((t) => {
+          const z = { ...t };
+          if (Array.isArray(t.y)) z.y = t.y.map(() => 0);
+          if (Array.isArray(t.values)) z.values = t.values.map(() => 0.0001);
+          if (Array.isArray(t.z)) z.z = t.z.map((row) => row.map(() => 0));
+          return z;
+        });
+      }
+
+      function animatePiePlot(id, trace, layout) {
+        const finalValues = trace.values.map((v) => Number(v) || 0);
+        const total = finalValues.reduce((a, b) => a + b, 0);
+        const snapLayout = layoutNoTransition(layout);
+
+        if (total === 0) {
+          const emptyTrace = {
+            ...trace,
+            values: [1, 1],
+            textinfo: "none",
+            hoverinfo: "skip",
+            marker: { ...trace.marker, colors: [isDark() ? "#334155" : "#e2e8f0", isDark() ? "#1f2937" : "#f1f5f9"] }
+          };
+          if (!hasChartData(id)) Plotly.newPlot(id, [emptyTrace], snapLayout, plotCfg);
+          else Plotly.react(id, [emptyTrace], snapLayout, plotCfg);
+          return;
+        }
+
+        const startTrace = {
+          ...trace,
+          values: finalValues.map(() => 0.0001),
+          rotation: -140,
+          direction: "clockwise",
+          textinfo: "none",
+          pull: finalValues.map(() => 0)
+        };
+
+        if (!hasChartData(id)) Plotly.newPlot(id, [startTrace], snapLayout, plotCfg);
+        else Plotly.react(id, [startTrace], snapLayout, plotCfg);
+
+        const start = performance.now();
+        function step(now) {
+          const p = Math.min((now - start) / ANIM_MS, 1);
+          const eased = 1 - Math.pow(1 - p, 3);
+          const values = finalValues.map((v) => Math.max(v * eased, 0.0001));
+          const pull = finalValues.map((v) => (v / total) * 0.05 * eased);
+
+          Plotly.react(id, [{
+            ...trace,
+            values,
+            rotation: -140 + (140 * eased),
+            direction: "clockwise",
+            pull,
+            textinfo: p > 0.85 ? trace.textinfo : "none"
+          }], { ...layout, transition: { duration: 0 } }, plotCfg);
+
+          if (p < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
+      function animatePlot(id, traces, layout) {
+        const zeros = zeroTraces(traces);
+        const snapLayout = layoutNoTransition(layout);
+        const growLayout = {
+          ...layout,
+          transition: { duration: ANIM_MS, easing: "cubic-out" }
+        };
+
+        if (!hasChartData(id)) {
+          Plotly.newPlot(id, zeros, snapLayout, plotCfg);
+        } else {
+          Plotly.react(id, zeros, snapLayout, plotCfg);
+        }
+
+        requestAnimationFrame(() => {
+          Plotly.react(id, traces, growLayout, plotCfg);
+        });
+      }
+
+      function animateNumber(el, target, duration = ANIM_MS) {
+        const start = performance.now();
+        const from = 0;
+        const to = Number(target);
+        el.dataset.value = String(to);
+        function step(now) {
+          const p = Math.min((now - start) / duration, 1);
+          const eased = 1 - Math.pow(1 - p, 3);
+          el.textContent = Math.round(from + (to - from) * eased);
+          if (p < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
+      function filteredRows() {
+        const pickup = filters.pickup.value;
+        const status = filters.status.value;
+        const slot = filters.slot.value;
+        const weekday = filters.weekday.value;
+        const hourMin = Number(filters.hourMin.value);
+        const hourMax = Number(filters.hourMax.value);
+
+        return allRows.filter((r) => {
+          const hr = Number(r.RequestHour);
+          const hourOk = Number.isFinite(hr) && hr >= hourMin && hr <= hourMax;
+          return hourOk
+            && (pickup === "All" || r["Pickup point"] === pickup)
+            && (status === "All" || r.Status === status)
+            && (slot === "All" || r.TimeSlot === slot)
+            && (weekday === "All" || r.Weekday === weekday);
+        });
+      }
+
+      function countsBy(rows, key) {
+        const out = {};
+        rows.forEach((r) => { out[r[key]] = (out[r[key]] || 0) + 1; });
+        return out;
+      }
+
+      function groupedByHourStatus(rows) {
+        const statuses = ["Trip Completed", "Cancelled", "No Cars Available"];
+        const hours = Array.from({ length: 24 }, (_, i) => i);
+        const result = {};
+        statuses.forEach((s) => { result[s] = Array(24).fill(0); });
+        rows.forEach((r) => {
+          const hr = Number(r.RequestHour);
+          if (Number.isFinite(hr) && hr >= 0 && hr <= 23 && result[r.Status]) result[r.Status][hr] += 1;
+        });
+        return { hours, result, statuses };
+      }
+
+      function buildChartSpec(id, rows) {
+        const grouped = groupedByHourStatus(rows);
+        const dark = isDark();
+        const barOutline = dark ? "rgba(15,23,42,0.35)" : "rgba(255,255,255,0.85)";
+
+        if (id === "hourStatusChart") {
+          return {
+            traces: grouped.statuses.map((s) => ({
+              x: grouped.hours,
+              y: grouped.result[s],
+              type: "bar",
+              name: s,
+              marker: {
+                color: statusColor(s),
+                line: { color: barOutline, width: 0.6 },
+                opacity: 0.95
+              },
+              hovertemplate: "<b>Hour %{x}</b><br>%{fullData.name}: %{y}<extra></extra>"
+            })),
+            layout: plotLayout("Requests by Hour and Status", {
+              barmode: "stack",
+              bargap: 0.18,
+              xaxis: { ...axisStyle(), title: "Hour of Day", dtick: 2 },
+              yaxis: { ...axisStyle(), title: "Requests" }
+            })
+          };
+        }
+        if (id === "timeSlotGapChart") {
+          const slotCounts = countsBy(rows.filter((r) => r.Status !== "Trip Completed"), "TimeSlot");
+          const yVals = slotsOrder.map((s) => slotCounts[s] || 0);
+          return {
+            traces: [{
+              x: slotsOrder,
+              y: yVals,
+              type: "bar",
+              marker: {
+                color: COLORS.gapSlots,
+                line: { color: barOutline, width: 0.6 },
+                opacity: 0.95
+              },
+              hovertemplate: "<b>%{x}</b><br>Gap: %{y}<extra></extra>"
+            }],
+            layout: plotLayout("Supply-Demand Gap by Time Slot", {
+              bargap: 0.22,
+              xaxis: { ...axisStyle(), title: "Time Slot" },
+              yaxis: { ...axisStyle(), title: "Unmet Requests" }
+            })
+          };
+        }
+        if (id === "routeDonutChart") {
+          const routeCounts = countsBy(rows.filter((r) => r.Status !== "Trip Completed"), "Route");
+          return {
+            traces: [{
+              labels: routeOrder,
+              values: routeOrder.map((r) => routeCounts[r] || 0),
+              type: "pie",
+              hole: 0.58,
+              sort: false,
+              textinfo: "label+percent",
+              textposition: "outside",
+              textfont: { size: 12, color: dark ? "#e2e8f0" : "#0f172a" },
+              marker: {
+                colors: [COLORS.routeCity, COLORS.routeAirport],
+                line: { color: dark ? "#0f172a" : "#ffffff", width: 2 }
+              },
+              hovertemplate: "<b>%{label}</b><br>%{value} requests (%{percent})<extra></extra>"
+            }],
+            layout: plotLayout("Problematic Route Types", {
+              showlegend: true,
+              legend: { orientation: "h", y: -0.08, x: 0.5, xanchor: "center" }
+            })
+          };
+        }
+        if (id === "demandSupplyLineChart") {
+          const demandByHour = Array(24).fill(0);
+          const supplyByHour = Array(24).fill(0);
+          rows.forEach((r) => {
+            const hr = Number(r.RequestHour);
+            if (!Number.isFinite(hr) || hr < 0 || hr > 23) return;
+            demandByHour[hr] += 1;
+            if (r.Status === "Trip Completed") supplyByHour[hr] += 1;
+          });
+          return {
+            traces: [
+              {
+                x: grouped.hours,
+                y: demandByHour,
+                mode: "lines+markers",
+                name: "Demand",
+                line: { color: COLORS.demand, width: 3.2, shape: "spline" },
+                marker: { size: 7, color: COLORS.demand, line: { width: 1.5, color: dark ? "#0f172a" : "#ffffff" } },
+                fill: "tozeroy",
+                fillcolor: dark ? "rgba(59,130,246,0.18)" : "rgba(59,130,246,0.12)",
+                hovertemplate: "<b>Hour %{x}</b><br>Demand: %{y}<extra></extra>"
+              },
+              {
+                x: grouped.hours,
+                y: supplyByHour,
+                mode: "lines+markers",
+                name: "Supply",
+                line: { color: COLORS.supply, width: 3.2, shape: "spline" },
+                marker: { size: 7, color: COLORS.supply, line: { width: 1.5, color: dark ? "#0f172a" : "#ffffff" } },
+                fill: "tozeroy",
+                fillcolor: dark ? "rgba(6,182,212,0.16)" : "rgba(6,182,212,0.10)",
+                hovertemplate: "<b>Hour %{x}</b><br>Supply: %{y}<extra></extra>"
+              }
+            ],
+            layout: plotLayout("Demand vs Supply by Hour", {
+              xaxis: { ...axisStyle(), title: "Hour of Day", dtick: 2 },
+              yaxis: { ...axisStyle(), title: "Trip Count" }
+            })
+          };
+        }
+        if (id === "heatmapChart") {
+          const z = routeOrder.map(() => Array(24).fill(0));
+          rows.forEach((r) => {
+            if (r.Status === "Trip Completed") return;
+            const ri = routeOrder.indexOf(r.Route);
+            const hr = Number(r.RequestHour);
+            if (ri >= 0 && Number.isFinite(hr) && hr >= 0 && hr <= 23) z[ri][hr] += 1;
+          });
+          return {
+            traces: [{
+              x: grouped.hours,
+              y: routeOrder,
+              z,
+              type: "heatmap",
+              colorscale: heatmapScale(),
+              colorbar: {
+                title: "Gap",
+                titleside: "right",
+                thickness: 14,
+                len: 0.85,
+                tickfont: { color: dark ? "#cbd5e1" : "#475569", size: 10 }
+              },
+              hovertemplate: "<b>%{y}</b><br>Hour %{x}<br>Gap: %{z}<extra></extra>"
+            }],
+            layout: plotLayout("Gap Heatmap (Route x Hour)", {
+              xaxis: { ...axisStyle(), title: "Hour of Day", dtick: 2, side: "bottom" },
+              yaxis: { ...axisStyle(), title: "" }
+            })
+          };
+        }
+        const pair = {};
+        rows.forEach((r) => {
+          const key = `${r["Pickup point"]}__${r.Status}`;
+          pair[key] = (pair[key] || 0) + 1;
+        });
+        const labels = [];
+        const parents = [];
+        const values = [];
+        const treemapColors = [];
+        [...new Set(rows.map((r) => r["Pickup point"]))].forEach((p) => {
+          labels.push(p);
+          parents.push("");
+          values.push(rows.filter((r) => r["Pickup point"] === p).length);
+          treemapColors.push(p === "Airport" ? COLORS.routeAirport : COLORS.routeCity);
+        });
+        Object.keys(pair).forEach((k) => {
+          const [pickup, status] = k.split("__");
+          labels.push(status);
+          parents.push(pickup);
+          values.push(pair[k]);
+          treemapColors.push(statusColor(status));
+        });
+        return {
+          traces: [{
+            type: "treemap",
+            labels,
+            parents,
+            values,
+            branchvalues: "total",
+            textfont: { size: 12, color: "#ffffff" },
+            marker: {
+              colors: treemapColors,
+              line: { width: 2, color: dark ? "#0f172a" : "#ffffff" }
+            },
+            hovertemplate: "<b>%{label}</b><br>Count: %{value}<extra></extra>"
+          }],
+          layout: plotLayout("Pickup Point and Status Composition", {
+            margin: { t: 48, l: 8, r: 8, b: 8 }
+          })
+        };
+      }
+
+      function updateKpis(rows) {
+        const total = rows.length;
+        const completed = rows.filter((r) => r.Status === "Trip Completed").length;
+        const gap = total - completed;
+        const slotAgg = {};
+        const routeAgg = {};
+        rows.forEach((r) => {
+          slotAgg[r.TimeSlot] = (slotAgg[r.TimeSlot] || 0) + (r.Status === "Trip Completed" ? 0 : 1);
+          routeAgg[r.Route] = (routeAgg[r.Route] || 0) + (r.Status === "Trip Completed" ? 0 : 1);
+        });
+        const worstSlot = Object.entries(slotAgg).sort((a, b) => b[1] - a[1])[0] || ["-", 0];
+        const worstRoute = Object.entries(routeAgg).sort((a, b) => b[1] - a[1])[0] || ["-", 0];
+
+        animateNumber(document.getElementById("f_total"), total);
+        animateNumber(document.getElementById("f_completed"), completed);
+        animateNumber(document.getElementById("f_gap"), gap);
+        document.getElementById("f_worst_slot").textContent = `${worstSlot[0]} (${worstSlot[1]})`;
+        document.getElementById("f_worst_route").textContent = `${worstRoute[0]} (${worstRoute[1]})`;
+      }
+
+      function drawChart(id, rows) {
+        const spec = buildChartSpec(id, rows);
+        if (id === "routeDonutChart") {
+          animatePiePlot(id, spec.traces[0], spec.layout);
+          return;
+        }
+        animatePlot(id, spec.traces, spec.layout);
+      }
+
+      function drawAllCharts(rows) {
+        [
+          "hourStatusChart",
+          "timeSlotGapChart",
+          "routeDonutChart",
+          "demandSupplyLineChart",
+          "heatmapChart",
+          "statusTreemapChart"
+        ].forEach((id) => drawChart(id, rows));
+      }
+
+      function refresh() {
+        if (Number(filters.hourMin.value) > Number(filters.hourMax.value)) {
+          filters.hourMax.value = filters.hourMin.value;
+        }
+        currentRows = filteredRows();
+        updateKpis(currentRows);
+        drawAllCharts(currentRows);
+        setTimeout(() => Plotly.Plots.resize(document.getElementById(activeChartId)), ANIM_MS + 40);
+      }
+
+      document.querySelectorAll(".tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".section").forEach((s) => s.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById(btn.dataset.section).classList.add("active");
+          if (btn.dataset.section === "charts") {
+            if (currentRows.length) drawChart(activeChartId, currentRows);
+            setTimeout(() => Plotly.Plots.resize(document.getElementById(activeChartId)), ANIM_MS + 40);
+          }
+        });
+      });
+
+      document.querySelectorAll(".chart-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeChartId = btn.dataset.chart;
+          document.querySelectorAll(".chart-tab").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".chart-pane").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          document.querySelector(`.chart-pane[data-chart="${activeChartId}"]`).classList.add("active");
+          if (currentRows.length) drawChart(activeChartId, currentRows);
+          setTimeout(() => Plotly.Plots.resize(document.getElementById(activeChartId)), ANIM_MS + 40);
+        });
+      });
+
+      Object.values(filters).forEach((el) => {
+        if (el && el.tagName === "SELECT") el.addEventListener("change", refresh);
+      });
+      filters.reset.addEventListener("click", () => {
+        filters.pickup.value = "All";
+        filters.status.value = "All";
+        filters.slot.value = "All";
+        filters.weekday.value = "All";
+        filters.hourMin.value = "0";
+        filters.hourMax.value = "23";
+        refresh();
+      });
+      filters.refresh.addEventListener("click", refresh);
+
+      const themeToggle = document.getElementById("themeToggle");
+      const savedTheme = localStorage.getItem("uber-theme") || "light";
+      document.documentElement.setAttribute("data-theme", savedTheme);
+      themeToggle.textContent = savedTheme === "dark" ? "Light Mode" : "Dark Mode";
+
+      themeToggle.addEventListener("click", () => {
+        const next = getTheme() === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", next);
+        localStorage.setItem("uber-theme", next);
+        themeToggle.textContent = next === "dark" ? "Light Mode" : "Dark Mode";
+        if (currentRows.length) drawAllCharts(currentRows);
+      });
+
+      window.addEventListener("resize", () => {
+        if (document.getElementById("charts").classList.contains("active")) {
+          Plotly.Plots.resize(document.getElementById(activeChartId));
+        }
+      });
+
+      refresh();
+    </script>
+  </body>
+</html>
