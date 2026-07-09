@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
-from flask import Flask, render_template, request
+from flask import Flask, render_template, request, send_from_directory
 
 app = Flask(__name__)
 DATA_PATH = Path(__file__).parent / "Uber Request Data.csv"
@@ -91,6 +91,11 @@ def compute_insights(df: pd.DataFrame) -> dict:
         "worst_route": worst_route,
         "worst_route_gap": worst_route_gap,
     }
+
+
+@app.get("/favicon.ico")
+def favicon():
+    return send_from_directory(app.static_folder, "favicon.png", mimetype="image/png")
 
 
 @app.get("/")
